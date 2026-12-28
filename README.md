@@ -1,67 +1,48 @@
-# PrepPulse — Interview Dashboard (React + TiDB Cloud + Vercel)
+# Exam App (React.js + Vercel + TiDB MySQL)
 
-A full-stack interview tracking dashboard built with **React (Vite)**, **Vercel Serverless Functions (`/api`)**, and **MySQL / TiDB Cloud Serverless** (`mysql2`). It includes cookie-based JWT authentication (signup, login, logout, persistent sessions) and a full interview dashboard with search, filtering, KPI stats, and create/edit/delete workflows.
+A role-based Online Examination & Assessment Platform built with **React + TypeScript (Vite)**, **Vercel Serverless Functions**, and **TiDB Cloud (MySQL-compatible)**.
 
-## Architecture
+## Features
 
-- **Frontend:** React 18, Vite, React Router 7, Lucide Icons (`src/`)
-- **API:** Vercel Node.js Serverless Functions (`api/`)
-  - `POST /api/auth/register` — Create a new user account
-  - `POST /api/auth/login` — Authenticate and set an `HttpOnly` JWT cookie
-  - `POST /api/auth/logout` — Clear session cookie
-  - `GET /api/auth/me` — Fetch the signed-in user profile
-  - `GET /api/interviews` — List interviews (`?status=`, `?search=`) + summary counts
-  - `POST /api/interviews` — Create an interview
-  - `GET /api/interviews/:id` — Read a single interview
-  - `PATCH /api/interviews/:id` — Update an interview
-  - `DELETE /api/interviews/:id` — Delete an interview
-  - `GET /api/health` — Verify TiDB/MySQL connectivity
-- **Database:** TiDB Cloud (MySQL 8 compatible) using `mysql2/promise` with TLS 1.2+ enabled by default (`db/schema.sql`)
+- **Role-Based Access Control**: Dynamic sidebar & route protection based on pages assigned to each role (`System Settings -> Roles -> Manage Roles`).
+- **System Settings**:
+  - **Roles**: Add/Edit roles and manage per-role page permissions.
+  - **Users**: Manage staff users and role assignments.
+  - **Master Data**: Seeded with `Title`, `Gender`, `Maritial Status`, `Blood Group`, `Designation`, plus value management popup (`Value code`, `Value name`, `Sequence Order`, `Is Active`).
+  - **App Settings**: Company Details (including Logo upload reflected in Navbar) & Configuration (`Email ID`, `Email Password`, `Whatsapp Config URL`, `Instagram URL`).
+- **Admin Dashboard**: Summary cards (`Total Questions`, `Total Exams`, `Total Candidates`, `Assigned Exams`, `Completed Exams`, `Pending Exams`), recent candidates, and recent exam activities.
+- **Questions Module**: Question bank with auto-generated `Q-0001` IDs, MCQ options, marks, negative marks, search, subject/difficulty filters, and pagination.
+- **Exams Module**: Create/edit exams, configure duration & marks, select questions from Question Bank (`exam_questions` mapping).
+- **Candidates Module**: Candidate management with auto-generated `CND-0001` IDs, Master Data dropdowns, search/filter, and CSV export.
+- **Candidate Exam Map**: Assign one exam to multiple candidates or multiple exams to a candidate, with duplicate prevention.
+- **Candidate Portal**: Separate Candidate login, `My Exams` (instructions, Start/Continue exam), distraction-free `Online Exam Interface` (one question at a time, question palette, countdown timer, auto-save, auto-submit on expiry, server-side evaluation), and `My Results`.
+- **Reports**: `Exam Wise Report` with filters, Pass/Fail/Average/Highest stats, CSV export, and Print Report.
 
-## 1. Local Environment Setup
+## Local Development
 
-1. Install dependencies:
+1. Copy `.env.example` to `.env` and fill in your TiDB Cloud (or local MySQL) credentials.
+2. Install dependencies:
    ```bash
    npm install
    ```
-2. Configure environment variables in `.env` (already scaffolded from `.env.example`):
-   - Paste your TiDB Cloud connection string into `DATABASE_URL` **or** fill in `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, and `DB_NAME`.
-   - Ensure `DB_SSL=true` for TiDB Cloud (set `DB_SSL=false` only for a local non-TLS MySQL server).
-   - Keep `JWT_SECRET` private and unique.
-3. Initialize the database tables (and optionally seed sample data):
+3. Initialize database tables and seed default data:
    ```bash
    npm run db:init
-   # or with demo account (demo@preppulse.dev / Demo@1234) + sample interviews:
-   npm run db:seed
    ```
-4. Start both the local API server (`:3001`) and Vite dev server (`:5173`):
+4. Start both the local API server (`:3001`) and Vite frontend (`:5173`):
    ```bash
    npm run dev
    ```
-   Open `http://localhost:5173`.
 
-> **Tip:** To test against Vercel's exact serverless runtime locally, install Vercel CLI and run `vercel dev`.
+Default credentials:
+- **Admin**: `admin` / `admin123`
+- **Sample Candidate**: `candidate1` / `pass123`
 
-## 2. Create a TiDB Cloud Serverless Database
+## Deploying to Vercel + TiDB Cloud
 
-1. Go to [TiDB Cloud](https://tidbcloud.com/) and create a free **Serverless** cluster.
-2. Create a database named `interview_db` (or use `test` and set `DB_NAME` / `DATABASE_URL` accordingly).
-3. Click **Connect** → select **Node.js** → copy the connection string or host/port/user/password.
-4. Put those values into `.env` locally and run `npm run db:seed`.
-
-## 3. Deploy to Vercel
-
-1. Push this repository to GitHub, GitLab, or Bitbucket.
-2. Import the repository in [Vercel](https://vercel.com/new). Vercel automatically detects `vercel.json` (Vite build + `/api` serverless functions).
-3. In **Project Settings → Environment Variables**, add:
-   - `DATABASE_URL` (or `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`)
-   - `DB_SSL` = `true`
-   - `JWT_SECRET` = a strong random hex string (64+ chars)
-   - `AUTH_COOKIE_NAME` = `interview_session`
-   - `JWT_EXPIRES_IN` = `7d`
-4. Deploy. Verify database connectivity by visiting `https://<your-app>.vercel.app/api/health`.
-
-## Notes
-
-- Passwords are hashed with `bcryptjs` (pure JS, no native build issues in serverless).
-- All session tokens live in `HttpOnly`, `SameSite=Lax`, and `Secure` (in production) cookies.
+1. Create a **TiDB Cloud Serverless** cluster and create a database (e.g., `exam_app`).
+2. Import the `exam-app` folder into **Vercel**.
+3. Set Environment Variables in Vercel:
+   - `DATABASE_URL` (or `DB_HOST`, `DB_PORT=4000`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL=true`)
+   - `JWT_SECRET`
+4. Deploy! On first launch, either run `npm run db:init` locally against TiDB or click **Initialize TiDB Tables & Seed Data** on the login page (or `POST /api/setup`).
