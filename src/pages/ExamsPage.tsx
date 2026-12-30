@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Edit2, Eye, Plus, Trash2 } from 'lucide-react';
-import { apiFetch } from '../lib/api';
+import { apiFetch, paginateArray } from '../lib/api';
 import { Modal } from '../components/Modal';
+import { Pagination } from '../components/Pagination';
 
 const EMPTY_EXAM = {
   exam_name: '',
@@ -20,6 +21,7 @@ const EMPTY_EXAM = {
 
 export const ExamsPage: React.FC = () => {
   const [exams, setExams] = useState<any[]>([]);
+  const [page, setPage] = useState(1);
   const [bankQuestions, setBankQuestions] = useState<any[]>([]);
   const [qSearch, setQSearch] = useState('');
   const [error, setError] = useState('');
@@ -134,6 +136,8 @@ export const ExamsPage: React.FC = () => {
       q.question_code.toLowerCase().includes(qSearch.toLowerCase())
   );
 
+  const { pagedItems: pagedExams, page: safePage, totalPages, total } = paginateArray(exams, page, 25);
+
   return (
     <div>
       <div className="page-header">
@@ -163,10 +167,10 @@ export const ExamsPage: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {exams.length === 0 ? (
+              {pagedExams.length === 0 ? (
                 <tr><td colSpan={7} style={{ color: 'var(--text-muted)' }}>No exams created yet.</td></tr>
               ) : (
-                exams.map((e) => (
+                pagedExams.map((e) => (
                   <tr key={e.id}>
                     <td><code>{e.exam_code}</code></td>
                     <td style={{ fontWeight: 600 }}>{e.exam_name}</td>
@@ -197,6 +201,7 @@ export const ExamsPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <Pagination page={safePage} totalPages={totalPages} total={total} label="exams" onPageChange={setPage} />
       </div>
 
       {/* Create / Edit Exam Modal */}

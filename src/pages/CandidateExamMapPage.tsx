@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Edit2, Plus, Trash2 } from 'lucide-react';
-import { apiFetch } from '../lib/api';
+import { apiFetch, paginateArray } from '../lib/api';
 import { Modal } from '../components/Modal';
+import { Pagination } from '../components/Pagination';
 
 function toLocalInput(dt: string | null | undefined): string {
   if (!dt) return '';
@@ -18,6 +19,7 @@ export const CandidateExamMapPage: React.FC = () => {
   const stateMsg = (location.state as any)?.msg || '';
 
   const [maps, setMaps] = useState<any[]>([]);
+  const [page, setPage] = useState(1);
   const [candidates, setCandidates] = useState<any[]>([]);
 
   const [search, setSearch] = useState('');
@@ -52,6 +54,7 @@ export const CandidateExamMapPage: React.FC = () => {
   };
 
   useEffect(() => {
+    setPage(1);
     load();
   }, [search, filterCandidate, filterStatus]);
 
@@ -99,6 +102,8 @@ export const CandidateExamMapPage: React.FC = () => {
     await apiFetch(`/candidate-exam-map/${id}`, { method: 'DELETE' });
     load();
   };
+
+  const { pagedItems: pagedMaps, page: safePage, totalPages, total } = paginateArray(maps, page, 25);
 
   return (
     <div>
@@ -152,10 +157,10 @@ export const CandidateExamMapPage: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {maps.length === 0 ? (
+              {pagedMaps.length === 0 ? (
                 <tr><td colSpan={7} style={{ color: 'var(--text-muted)' }}>No exam assignments found.</td></tr>
               ) : (
-                maps.map((m) => (
+                pagedMaps.map((m) => (
                   <tr key={m.id}>
                     <td>
                       <div style={{ fontWeight: 600 }}>{m.candidate_name}</div>
@@ -196,6 +201,7 @@ export const CandidateExamMapPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <Pagination page={safePage} totalPages={totalPages} total={total} label="assignments" onPageChange={setPage} />
       </div>
 
       <Modal

@@ -13,7 +13,7 @@ export async function listQuestions(req: VercelRequest, res: VercelResponse) {
   const status = (url.searchParams.get('status') || '').trim();
   const all = url.searchParams.get('all') === 'true';
   const page = Math.max(1, Number(url.searchParams.get('page') || 1));
-  const limit = Math.max(1, Math.min(100, Number(url.searchParams.get('limit') || 10)));
+  const limit = Math.max(1, Math.min(100, Number(url.searchParams.get('limit') || 25)));
 
   const where: string[] = [];
   const params: any[] = [];
@@ -178,4 +178,74 @@ export async function deleteQuestion(req: VercelRequest, res: VercelResponse, id
   const pool = getPool();
   await pool.execute(`DELETE FROM questions WHERE id = ?`, [Number(id)]);
   res.json({ success: true });
+}
+
+export async function bulkCreateQuestions(req: VercelRequest, res: VercelResponse) {
+  const user = await requirePageAccess(req, res, 'questions');
+  if (!user) return;
+
+  const { questions } = req.body || {};
+  if (!Array.isArray(questions) || questions.length === 0) {
+    return res.status(400).json({ error: 'No question rows provided.' });
+  }
+
+  const pool = getPool();
+  const [maxRow]: any = await pool.execute(`SELECT COALESCE(MAX(id), 0) AS maxId FROM questions`);
+  let nextNum = Number(maxRow[0]?.maxId || 0) + 1;
+
+  let created = 0;
+  let skipped = 0;
+  const errors: string[] = [];
+
+  for (let i = 0; i < questions.length; i++) {
+    const row = questions[i] || {};
+    const questionText = String(row.question_text || '').trim();
+    const optionA = String(row.option_a || '').trim();
+    const optionB = String(row.option_b || '').trim();
+    const optionC = String(row.option_c || '').trim();
+    const optionD = String(row.option_d || '').trim();
+    const correctAnswer = String(row.correct_answer || '').trim().toUpperCase();
+    const subject = String(row.subject || '').trim();
+
+    if (!questionText || !optionA || !optionB || !optionC || !optionD || !['A', 'B', 'C', 'D'].includes(correctAnswer) || !subject) {
+      skipped++;
+      errors.push(`Row ${i + 1}: Missing required question text, options A-D, valid correct answer (A/B/C/D), or subject.`);
+      continue;
+    }
+
+    const diffRaw = String(row.difficulty || 'Medium').trim();
+    const difficulty = ['Easy', 'Medium', 'Hard'].includes(diffRaw) ? diffRaw : 'Medium';
+    const status = String(row.status || 'Active').trim() === 'Inactive' ? 'Inactive' : 'Active';
+    const questionCode = `Q-${String(nextNum).padStart(4, '0')}`;
+
+    try {
+      await pool.execute(
+        `INSERT INTO questions
+         (question_code, question_text, question_type, option_a, option_b, option_c, option_d, correct_answer, subject, difficulty, marks, negative_marks, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          questionCode,
+          questionText,
+          String(row.question_type || 'MCQ').trim() || 'MCQ',
+          optionA,
+          optionB,
+          optionC,
+          optionD,
+          correctAnswer,
+          subject,
+          difficulty,
+          Number(row.marks || 1),
+          Number(row.negative_marks || 0),
+          status,
+        ]
+      );
+      nextNum++;
+      created++;
+    } catch (err: any) {
+      skipped++;
+      errors.push(`Row ${i + 1}: ${err?.message || 'Insert failed'}`);
+    }
+  }
+
+  res.status(201).json({ created, skipped, errors: errors.slice(0, 20) });
 }

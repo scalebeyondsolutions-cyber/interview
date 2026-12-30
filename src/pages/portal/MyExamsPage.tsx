@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, Info, Play, RotateCw } from 'lucide-react';
-import { apiFetch } from '../../lib/api';
+import { apiFetch, paginateArray } from '../../lib/api';
 import { Modal } from '../../components/Modal';
+import { Pagination } from '../../components/Pagination';
 
 export const MyExamsPage: React.FC = () => {
   const navigate = useNavigate();
   const [exams, setExams] = useState<any[]>([]);
+  const [page, setPage] = useState(1);
   const [instrExam, setInstrExam] = useState<any>(null);
   const [error, setError] = useState('');
 
@@ -35,6 +37,8 @@ export const MyExamsPage: React.FC = () => {
     }
   };
 
+  const { pagedItems: pagedExams, page: safePage, totalPages, total } = paginateArray(exams, page, 25);
+
   return (
     <div>
       <div className="page-header">
@@ -62,12 +66,14 @@ export const MyExamsPage: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {exams.length === 0 ? (
+              {pagedExams.length === 0 ? (
                 <tr><td colSpan={8} style={{ color: 'var(--text-muted)' }}>No exams assigned to you yet.</td></tr>
               ) : (
-                exams.map((e) => {
+                pagedExams.map((e) => {
                   const canRetake = e.allow_retake || e.attempts_used < e.attempt_limit;
-                  return (
+                  const { pagedItems: pagedExams, page: safePage, totalPages, total } = paginateArray(exams, page, 25);
+
+  return (
                     <tr key={e.map_id}>
                       <td style={{ fontWeight: 600 }}>{e.exam_name}</td>
                       <td><code>{e.exam_code}</code></td>
@@ -131,6 +137,7 @@ export const MyExamsPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <Pagination page={safePage} totalPages={totalPages} total={total} label="exams" onPageChange={setPage} />
       </div>
 
       <Modal

@@ -20,7 +20,7 @@ export async function getDashboard(req: VercelRequest, res: VercelResponse) {
   const recentCandidates = await query(
     `SELECT id, candidate_code, candidate_name, email, mobile, college_name, registration_date, status
      FROM candidates
-     ORDER BY id DESC LIMIT 5`
+     ORDER BY id DESC LIMIT 10`
   );
 
   const recentActivities = await query(
@@ -32,7 +32,7 @@ export async function getDashboard(req: VercelRequest, res: VercelResponse) {
      INNER JOIN exams e ON e.id = cem.exam_id
      LEFT JOIN exam_attempts ea ON ea.map_id = cem.id
      ORDER BY COALESCE(ea.submitted_at, cem.assignment_date) DESC
-     LIMIT 8`
+     LIMIT 10`
   );
 
   res.json({

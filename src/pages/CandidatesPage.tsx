@@ -1,46 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Download, Edit2, Eye, Plus, Trash2, Upload } from 'lucide-react';
-import { apiFetch, downloadCsv } from '../lib/api';
+import { apiFetch, downloadCsv, paginateArray, parseCsvLines } from '../lib/api';
 import { Modal } from '../components/Modal';
-
-function parseCsvLines(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let current = '';
-  let inQuotes = false;
-
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (inQuotes) {
-      if (ch === '"' && text[i + 1] === '"') {
-        current += '"';
-        i++;
-      } else if (ch === '"') {
-        inQuotes = false;
-      } else {
-        current += ch;
-      }
-    } else {
-      if (ch === '"') {
-        inQuotes = true;
-      } else if (ch === ',') {
-        row.push(current.trim());
-        current = '';
-      } else if (ch === '\n' || ch === '\r') {
-        if (ch === '\r' && text[i + 1] === '\n') i++;
-        row.push(current.trim());
-        if (row.some((cell) => cell !== '')) rows.push(row);
-        row = [];
-        current = '';
-      } else {
-        current += ch;
-      }
-    }
-  }
-  row.push(current.trim());
-  if (row.some((cell) => cell !== '')) rows.push(row);
-  return rows;
-}
+import { Pagination } from '../components/Pagination';
 
 const EMPTY_CANDIDATE = {
   candidate_name: '',
@@ -61,6 +23,7 @@ const EMPTY_CANDIDATE = {
 
 export const CandidatesPage: React.FC = () => {
   const [candidates, setCandidates] = useState<any[]>([]);
+  const [page, setPage] = useState(1);
   const [genderOptions, setGenderOptions] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -96,6 +59,7 @@ export const CandidatesPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    setPage(1);
     load();
   }, [search, statusFilter]);
 
@@ -241,6 +205,8 @@ export const CandidatesPage: React.FC = () => {
     );
   };
 
+  const { pagedItems: pagedCandidates, page: safePage, totalPages, total } = paginateArray(candidates, page, 25);
+
   return (
     <div>
       <div className="page-header">
@@ -309,10 +275,10 @@ export const CandidatesPage: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {candidates.length === 0 ? (
+              {pagedCandidates.length === 0 ? (
                 <tr><td colSpan={7} style={{ color: 'var(--text-muted)' }}>No candidates found.</td></tr>
               ) : (
-                candidates.map((c) => (
+                pagedCandidates.map((c) => (
                   <tr key={c.id}>
                     <td><code>{c.candidate_code}</code></td>
                     <td style={{ fontWeight: 600 }}>{c.candidate_name}</td>
@@ -349,6 +315,7 @@ export const CandidatesPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <Pagination page={safePage} totalPages={totalPages} total={total} label="candidates" onPageChange={setPage} />
       </div>
 
       {/* Add / Edit Candidate Modal */}

@@ -27,6 +27,7 @@ import {
 import {
   listQuestions,
   createQuestion,
+  bulkCreateQuestions,
   updateQuestion,
   deleteQuestion,
 } from '../server/routes/questions.js';
@@ -128,6 +129,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // Questions
     if (method === 'GET' && route === '/questions') return await listQuestions(req, res);
     if (method === 'POST' && route === '/questions') return await createQuestion(req, res);
+    if (method === 'POST' && route === '/questions/bulk') return await bulkCreateQuestions(req, res);
     m = matchRoute('/questions/:id', route);
     if (m && method === 'PUT') return await updateQuestion(req, res, m.id);
     if (m && method === 'DELETE') return await deleteQuestion(req, res, m.id);

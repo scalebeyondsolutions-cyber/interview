@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Edit2, Eye, Plus, Trash2 } from 'lucide-react';
-import { apiFetch } from '../lib/api';
+import { Download, Edit2, Eye, Plus, Trash2, Upload } from 'lucide-react';
+import { apiFetch, parseCsvLines } from '../lib/api';
 import { Modal } from '../components/Modal';
 
 const EMPTY_FORM = {
@@ -35,11 +35,16 @@ export const QuestionsPage: React.FC = () => {
   const [editing, setEditing] = useState<any>(null);
   const [form, setForm] = useState({ ...EMPTY_FORM });
 
+  const [importOpen, setImportOpen] = useState(false);
+  const [csvRows, setCsvRows] = useState<any[]>([]);
+  const [importing, setImporting] = useState(false);
+  const [importMsg, setImportMsg] = useState('');
+
   const load = async (targetPage = page) => {
     try {
       const qs = new URLSearchParams({
         page: String(targetPage),
-        limit: '10',
+        limit: '25',
         ...(search ? { search } : {}),
         ...(subject ? { subject } : {}),
         ...(difficulty ? { difficulty } : {}),
@@ -106,6 +111,70 @@ export const QuestionsPage: React.FC = () => {
     load(page);
   };
 
+  const handleCsvFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportMsg('');
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = String(reader.result || '');
+      const matrix = parseCsvLines(text);
+      if (matrix.length < 2) {
+        setImportMsg('CSV must have a header row and at least one question row.');
+        setCsvRows([]);
+        return;
+      }
+      const headers = matrix[0].map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
+      const pick = (row: string[], keys: string[]) => {
+        for (const k of keys) {
+          const idx = headers.indexOf(k);
+          if (idx !== -1 && row[idx] !== undefined) return row[idx];
+        }
+        return '';
+      };
+
+      const parsed = matrix.slice(1).map((r) => ({
+        question_text: pick(r, ['questiontext', 'question', 'title', 'questiontitle']),
+        question_type: pick(r, ['questiontype', 'type']) || 'MCQ',
+        option_a: pick(r, ['optiona', 'a']),
+        option_b: pick(r, ['optionb', 'b']),
+        option_c: pick(r, ['optionc', 'c']),
+        option_d: pick(r, ['optiond', 'd']),
+        correct_answer: pick(r, ['correctanswer', 'answer', 'correct']).toUpperCase(),
+        subject: pick(r, ['subject', 'category']),
+        difficulty: pick(r, ['difficulty', 'difficultylevel']) || 'Medium',
+        marks: Number(pick(r, ['marks']) || 1),
+        negative_marks: Number(pick(r, ['negativemarks', 'negative']) || 0),
+        status: pick(r, ['status']) || 'Active',
+      }));
+      setCsvRows(parsed);
+    };
+    reader.readAsText(file);
+  };
+
+  const handleBulkImport = async () => {
+    if (csvRows.length === 0) return;
+    setImporting(true);
+    setImportMsg('');
+    try {
+      const res = await apiFetch<{ created: number; skipped: number; errors: string[] }>('/questions/bulk', {
+        method: 'POST',
+        body: JSON.stringify({ questions: csvRows }),
+      });
+      setImportMsg(
+        `Imported ${res.created} question(s). Skipped ${res.skipped}.${
+          res.errors?.length ? ` Details: ${res.errors.slice(0, 3).join(' | ')}` : ''
+        }`
+      );
+      load(1);
+      if (res.created > 0) setCsvRows([]);
+    } catch (err: any) {
+      setImportMsg(err.message);
+    } finally {
+      setImporting(false);
+    }
+  };
+
   return (
     <div>
       <div className="page-header">
@@ -113,9 +182,30 @@ export const QuestionsPage: React.FC = () => {
           <h1 className="page-title">Question Bank</h1>
           <p className="page-subtitle">Manage multiple-choice questions, marks, and difficulty levels</p>
         </div>
-        <button type="button" className="btn btn-primary" onClick={openAdd}>
-          <Plus size={16} /> Add Question
-        </button>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <a
+            href="/questions_model.csv"
+            download="questions_model.csv"
+            className="btn btn-secondary"
+            style={{ textDecoration: 'none' }}
+          >
+            <Download size={16} /> Model CSV File
+          </a>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              setCsvRows([]);
+              setImportMsg('');
+              setImportOpen(true);
+            }}
+          >
+            <Upload size={16} /> Import from CSV
+          </button>
+          <button type="button" className="btn btn-primary" onClick={openAdd}>
+            <Plus size={16} /> Add Question
+          </button>
+        </div>
       </div>
 
       {error && <div className="alert-error">{error}</div>}
@@ -329,6 +419,80 @@ export const QuestionsPage: React.FC = () => {
             <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
               Subject: <strong>{viewItem.subject}</strong> | Difficulty: <strong>{viewItem.difficulty}</strong> | Marks: <strong>+{viewItem.marks} / -{viewItem.negative_marks}</strong>
             </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Import Questions from CSV Modal */}
+      <Modal
+        open={importOpen}
+        title="Import Questions from CSV"
+        onClose={() => setImportOpen(false)}
+        wide
+        footer={
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => setImportOpen(false)}>Close</button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={csvRows.length === 0 || importing}
+              onClick={handleBulkImport}
+            >
+              {importing ? 'Importing...' : `Import ${csvRows.length} Question(s)`}
+            </button>
+          </>
+        }
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+          <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>
+            <Upload size={16} /> Choose CSV File
+            <input type="file" accept=".csv,text/csv" onChange={handleCsvFileChange} hidden />
+          </label>
+          <a
+            href="/questions_model.csv"
+            download="questions_model.csv"
+            className="btn btn-secondary btn-sm"
+            style={{ textDecoration: 'none' }}
+          >
+            <Download size={14} /> Download Model CSV File
+          </a>
+        </div>
+
+        {importMsg && <div className="alert-success">{importMsg}</div>}
+
+        {csvRows.length > 0 && (
+          <div className="table-wrap" style={{ maxHeight: 300 }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Question</th>
+                  <th>Subject</th>
+                  <th>Difficulty</th>
+                  <th>Answer</th>
+                  <th>Marks</th>
+                </tr>
+              </thead>
+              <tbody>
+                {csvRows.slice(0, 50).map((r, i) => (
+                  <tr key={i}>
+                    <td>{i + 1}</td>
+                    <td style={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {r.question_text}
+                    </td>
+                    <td>{r.subject}</td>
+                    <td>{r.difficulty}</td>
+                    <td><strong>{r.correct_answer}</strong></td>
+                    <td>+{r.marks} / -{r.negative_marks}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {csvRows.length > 50 && (
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>
+                Showing first 50 of {csvRows.length} rows.
+              </div>
+            )}
           </div>
         )}
       </Modal>

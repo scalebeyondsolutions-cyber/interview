@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { apiFetch } from '../../lib/api';
+import { apiFetch, paginateArray } from '../../lib/api';
+import { Pagination } from '../../components/Pagination';
 
 export const MyResultsPage: React.FC = () => {
   const [results, setResults] = useState<any[]>([]);
+  const [page, setPage] = useState(1);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -10,6 +12,8 @@ export const MyResultsPage: React.FC = () => {
       .then(setResults)
       .catch((err) => setError(err.message));
   }, []);
+
+  const { pagedItems: pagedResults, page: safePage, totalPages, total } = paginateArray(results, page, 25);
 
   return (
     <div>
@@ -40,10 +44,10 @@ export const MyResultsPage: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {results.length === 0 ? (
+              {pagedResults.length === 0 ? (
                 <tr><td colSpan={10} style={{ color: 'var(--text-muted)' }}>No submitted exam results yet.</td></tr>
               ) : (
-                results.map((r) => (
+                pagedResults.map((r) => (
                   <tr key={r.id}>
                     <td>
                       <div style={{ fontWeight: 600 }}>{r.exam_name}</div>
@@ -68,6 +72,7 @@ export const MyResultsPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <Pagination page={safePage} totalPages={totalPages} total={total} label="results" onPageChange={setPage} />
       </div>
     </div>
   );

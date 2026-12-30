@@ -1,0 +1,2 @@
+Question Text,Question Type,Option A,Option B,Option C,Option D,Correct Answer,Subject,Difficulty,Marks,Negative Marks,Status
+What is the virtual DOM in React?,MCQ,A direct copy of browser CSS,An in-memory lightweight representation of the real DOM,A database engine,A Node.js HTTP server,B,React.js,Easy,2,0.5,Active
