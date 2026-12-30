@@ -1,7 +1,46 @@
 import React, { useEffect, useState } from 'react';
-import { Download, Edit2, Eye, Plus, Trash2 } from 'lucide-react';
+import { Download, Edit2, Eye, Plus, Trash2, Upload } from 'lucide-react';
 import { apiFetch, downloadCsv } from '../lib/api';
 import { Modal } from '../components/Modal';
+
+function parseCsvLines(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let current = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"' && text[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        current += ch;
+      }
+    } else {
+      if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ',') {
+        row.push(current.trim());
+        current = '';
+      } else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && text[i + 1] === '\n') i++;
+        row.push(current.trim());
+        if (row.some((cell) => cell !== '')) rows.push(row);
+        row = [];
+        current = '';
+      } else {
+        current += ch;
+      }
+    }
+  }
+  row.push(current.trim());
+  if (row.some((cell) => cell !== '')) rows.push(row);
+  return rows;
+}
 
 const EMPTY_CANDIDATE = {
   candidate_name: '',
@@ -31,6 +70,11 @@ export const CandidatesPage: React.FC = () => {
   const [viewItem, setViewItem] = useState<any>(null);
   const [editing, setEditing] = useState<any>(null);
   const [form, setForm] = useState({ ...EMPTY_CANDIDATE });
+
+  const [importOpen, setImportOpen] = useState(false);
+  const [csvRows, setCsvRows] = useState<any[]>([]);
+  const [importing, setImporting] = useState(false);
+  const [importMsg, setImportMsg] = useState('');
 
   const load = async () => {
     try {
@@ -124,6 +168,79 @@ export const CandidatesPage: React.FC = () => {
     );
   };
 
+  const handleCsvFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportMsg('');
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = String(reader.result || '');
+      const matrix = parseCsvLines(text);
+      if (matrix.length < 2) {
+        setImportMsg('CSV must have a header row and at least one candidate row.');
+        setCsvRows([]);
+        return;
+      }
+      const headers = matrix[0].map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
+      const pick = (row: string[], keys: string[]) => {
+        for (const k of keys) {
+          const idx = headers.indexOf(k);
+          if (idx !== -1 && row[idx] !== undefined) return row[idx];
+        }
+        return '';
+      };
+
+      const parsed = matrix.slice(1).map((r) => ({
+        candidate_name: pick(r, ['candidatename', 'name', 'fullname']),
+        email: pick(r, ['email', 'emailaddress']),
+        mobile: pick(r, ['mobile', 'mobilenumber', 'phone']),
+        gender: pick(r, ['gender']),
+        dob: pick(r, ['dob', 'dateofbirth']),
+        qualification: pick(r, ['qualification']),
+        college_name: pick(r, ['collegename', 'college']),
+        department: pick(r, ['department', 'dept']),
+        passed_out_year: pick(r, ['passedoutyear', 'year']),
+        address: pick(r, ['address']),
+        username: pick(r, ['username', 'user']),
+        password: pick(r, ['password', 'pass']) || 'pass123',
+        status: pick(r, ['status']) || 'Active',
+      }));
+      setCsvRows(parsed);
+    };
+    reader.readAsText(file);
+  };
+
+  const handleBulkImport = async () => {
+    if (csvRows.length === 0) return;
+    setImporting(true);
+    setImportMsg('');
+    try {
+      const res = await apiFetch<{ created: number; skipped: number; errors: string[] }>('/candidates/bulk', {
+        method: 'POST',
+        body: JSON.stringify({ candidates: csvRows }),
+      });
+      setImportMsg(
+        `Imported ${res.created} candidate(s). Skipped ${res.skipped}.${
+          res.errors?.length ? ` Details: ${res.errors.slice(0, 3).join(' | ')}` : ''
+        }`
+      );
+      load();
+      if (res.created > 0) setCsvRows([]);
+    } catch (err: any) {
+      setImportMsg(err.message);
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const downloadSampleCsv = () => {
+    downloadCsv(
+      'candidates_template.csv',
+      ['Candidate Name', 'Email', 'Mobile', 'Gender', 'DOB', 'Qualification', 'College Name', 'Department', 'Passed Out Year', 'Address', 'Username', 'Password', 'Status'],
+      [['Priya Nair', 'priya@example.com', '9876501234', 'Female', '2003-05-14', 'B.Tech', 'ABC Engineering College', 'Computer Science', '2025', 'Bengaluru', 'priya.nair', 'pass123', 'Active']]
+    );
+  };
+
   return (
     <div>
       <div className="page-header">
@@ -131,7 +248,18 @@ export const CandidatesPage: React.FC = () => {
           <h1 className="page-title">Candidates</h1>
           <p className="page-subtitle">Manage registered candidates and their portal credentials</p>
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              setCsvRows([]);
+              setImportMsg('');
+              setImportOpen(true);
+            }}
+          >
+            <Upload size={16} /> Import from CSV
+          </button>
           <button type="button" className="btn btn-secondary" onClick={handleExportCsv}>
             <Download size={16} /> Export CSV
           </button>
@@ -321,6 +449,75 @@ export const CandidatesPage: React.FC = () => {
             <div><strong>Passed Out:</strong> {viewItem.passed_out_year || '-'}</div>
             <div><strong>Username:</strong> <code>{viewItem.username}</code></div>
             <div style={{ gridColumn: '1 / -1' }}><strong>Address:</strong> {viewItem.address || '-'}</div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Import Candidates from CSV Modal */}
+      <Modal
+        open={importOpen}
+        title="Import Candidates from CSV"
+        onClose={() => setImportOpen(false)}
+        wide
+        footer={
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => setImportOpen(false)}>Close</button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={csvRows.length === 0 || importing}
+              onClick={handleBulkImport}
+            >
+              {importing ? 'Importing...' : `Import ${csvRows.length} Candidate(s)`}
+            </button>
+          </>
+        }
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+          <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>
+            <Upload size={16} /> Choose CSV File
+            <input type="file" accept=".csv,text/csv" onChange={handleCsvFileChange} hidden />
+          </label>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={downloadSampleCsv}>
+            <Download size={14} /> Download Sample CSV Template
+          </button>
+        </div>
+
+        {importMsg && <div className="alert-success">{importMsg}</div>}
+
+        {csvRows.length > 0 && (
+          <div className="table-wrap" style={{ maxHeight: 300 }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Mobile</th>
+                  <th>College</th>
+                  <th>Department</th>
+                  <th>Username</th>
+                </tr>
+              </thead>
+              <tbody>
+                {csvRows.slice(0, 50).map((r, i) => (
+                  <tr key={i}>
+                    <td>{i + 1}</td>
+                    <td>{r.candidate_name}</td>
+                    <td>{r.email}</td>
+                    <td>{r.mobile}</td>
+                    <td>{r.college_name || '-'}</td>
+                    <td>{r.department || '-'}</td>
+                    <td><code>{r.username || r.email}</code></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {csvRows.length > 50 && (
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>
+                Showing first 50 of {csvRows.length} rows.
+              </div>
+            )}
           </div>
         )}
       </Modal>

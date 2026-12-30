@@ -46,7 +46,8 @@ export async function listCandidateExamMaps(req: VercelRequest, res: VercelRespo
   );
 
   const candidates = await query(
-    `SELECT id, candidate_code, candidate_name, email FROM candidates WHERE status = 'Active' ORDER BY candidate_name ASC`
+    `SELECT id, candidate_code, candidate_name, email, mobile, college_name, department
+     FROM candidates WHERE status = 'Active' ORDER BY candidate_name ASC`
   );
   const exams = await query(
     `SELECT id, exam_code, exam_name, total_questions, total_marks FROM exams WHERE status = 'Active' ORDER BY exam_name ASC`

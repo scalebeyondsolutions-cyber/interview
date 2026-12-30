@@ -187,3 +187,75 @@ export async function deleteCandidate(req: VercelRequest, res: VercelResponse, i
   await pool.execute(`DELETE FROM candidates WHERE id = ?`, [Number(id)]);
   res.json({ success: true });
 }
+
+export async function bulkCreateCandidates(req: VercelRequest, res: VercelResponse) {
+  const user = await requirePageAccess(req, res, 'candidates');
+  if (!user) return;
+
+  const { candidates } = req.body || {};
+  if (!Array.isArray(candidates) || candidates.length === 0) {
+    return res.status(400).json({ error: 'No candidate rows provided.' });
+  }
+
+  const pool = getPool();
+  const [maxRow]: any = await pool.execute(`SELECT COALESCE(MAX(id), 0) AS maxId FROM candidates`);
+  let nextNum = Number(maxRow[0]?.maxId || 0) + 1;
+
+  let created = 0;
+  let skipped = 0;
+  const errors: string[] = [];
+
+  for (let i = 0; i < candidates.length; i++) {
+    const row = candidates[i] || {};
+    const name = String(row.candidate_name || '').trim();
+    const email = String(row.email || '').trim();
+    const mobile = String(row.mobile || '').trim();
+    const username = String(row.username || email || '').trim();
+    const rawPass = String(row.password || 'pass123').trim();
+
+    if (!name || !email || !mobile || !username) {
+      skipped++;
+      errors.push(`Row ${i + 1}: Missing required Name, Email, or Mobile.`);
+      continue;
+    }
+
+    const candidateCode = `CND-${String(nextNum).padStart(4, '0')}`;
+    const hash = await bcrypt.hash(rawPass, 10);
+
+    try {
+      await pool.execute(
+        `INSERT INTO candidates
+         (candidate_code, candidate_name, email, mobile, gender, dob, qualification, college_name, department, passed_out_year, address, registration_date, username, password_hash, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          candidateCode,
+          name,
+          email,
+          mobile,
+          row.gender ? String(row.gender).trim() : null,
+          row.dob ? String(row.dob).trim() : null,
+          row.qualification ? String(row.qualification).trim() : null,
+          row.college_name ? String(row.college_name).trim() : null,
+          row.department ? String(row.department).trim() : null,
+          row.passed_out_year ? Number(row.passed_out_year) : null,
+          row.address ? String(row.address).trim() : null,
+          row.registration_date ? String(row.registration_date).trim() : new Date().toISOString().slice(0, 10),
+          username,
+          hash,
+          row.status === 'Inactive' ? 'Inactive' : 'Active',
+        ]
+      );
+      nextNum++;
+      created++;
+    } catch (err: any) {
+      skipped++;
+      if (err?.code === 'ER_DUP_ENTRY') {
+        errors.push(`Row ${i + 1} (${email}): Duplicate email or username.`);
+      } else {
+        errors.push(`Row ${i + 1} (${email}): ${err?.message || 'Insert failed'}`);
+      }
+    }
+  }
+
+  res.status(201).json({ created, skipped, errors: errors.slice(0, 20) });
+}

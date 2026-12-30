@@ -59,9 +59,12 @@ export async function listQuestions(req: VercelRequest, res: VercelResponse) {
   const totalPages = Math.max(1, Math.ceil(total / limit));
   const offset = (page - 1) * limit;
 
+  const safeLimit = Math.floor(limit);
+  const safeOffset = Math.floor(offset);
+
   const items = await query(
-    `SELECT * FROM questions ${whereSql} ORDER BY id DESC LIMIT ? OFFSET ?`,
-    [...params, limit, offset]
+    `SELECT * FROM questions ${whereSql} ORDER BY id DESC LIMIT ${safeLimit} OFFSET ${safeOffset}`,
+    params
   );
 
   res.json({ items, total, page, totalPages, subjects });

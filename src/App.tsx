@@ -8,6 +8,7 @@ import { QuestionsPage } from './pages/QuestionsPage';
 import { ExamsPage } from './pages/ExamsPage';
 import { CandidatesPage } from './pages/CandidatesPage';
 import { CandidateExamMapPage } from './pages/CandidateExamMapPage';
+import { AssignExamPage } from './pages/AssignExamPage';
 import { MyExamsPage } from './pages/portal/MyExamsPage';
 import { OnlineExamPage } from './pages/portal/OnlineExamPage';
 import { MyResultsPage } from './pages/portal/MyResultsPage';
@@ -61,6 +62,7 @@ export const App: React.FC = () => {
             <Route path="exams" element={<ProtectedPage pageKey="exams"><ExamsPage /></ProtectedPage>} />
             <Route path="candidates" element={<ProtectedPage pageKey="candidates"><CandidatesPage /></ProtectedPage>} />
             <Route path="candidate-exam-map" element={<ProtectedPage pageKey="candidate_exam_map"><CandidateExamMapPage /></ProtectedPage>} />
+            <Route path="candidate-exam-map/assign" element={<ProtectedPage pageKey="candidate_exam_map"><AssignExamPage /></ProtectedPage>} />
             <Route path="my-exams" element={<ProtectedPage pageKey="my_exams"><MyExamsPage /></ProtectedPage>} />
             <Route path="my-results" element={<ProtectedPage pageKey="my_results"><MyResultsPage /></ProtectedPage>} />
             <Route path="reports/exam-wise" element={<ProtectedPage pageKey="exam_wise_report"><ExamWiseReportPage /></ProtectedPage>} />

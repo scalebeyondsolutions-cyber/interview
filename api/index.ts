@@ -40,6 +40,7 @@ import {
 import {
   listCandidates,
   createCandidate,
+  bulkCreateCandidates,
   updateCandidate,
   deleteCandidate,
 } from '../server/routes/candidates.js';
@@ -141,6 +142,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // Candidates
     if (method === 'GET' && route === '/candidates') return await listCandidates(req, res);
     if (method === 'POST' && route === '/candidates') return await createCandidate(req, res);
+    if (method === 'POST' && route === '/candidates/bulk') return await bulkCreateCandidates(req, res);
     m = matchRoute('/candidates/:id', route);
     if (m && method === 'PUT') return await updateCandidate(req, res, m.id);
     if (m && method === 'DELETE') return await deleteCandidate(req, res, m.id);
