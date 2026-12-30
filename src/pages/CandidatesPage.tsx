@@ -249,6 +249,14 @@ export const CandidatesPage: React.FC = () => {
           <p className="page-subtitle">Manage registered candidates and their portal credentials</p>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <a
+            href="/candidates_model.csv"
+            download="candidates_model.csv"
+            className="btn btn-secondary"
+            style={{ textDecoration: 'none' }}
+          >
+            <Download size={16} /> Model CSV File
+          </a>
           <button
             type="button"
             className="btn btn-secondary"
