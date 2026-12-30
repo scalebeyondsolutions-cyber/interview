@@ -143,7 +143,9 @@ export async function startOrResumeExam(req: VercelRequest, res: VercelResponse,
   if (!user) return;
 
   const maps = await query<any>(
-    `SELECT cem.*, e.randomize_questions, e.allow_retake, e.duration_minutes, e.total_marks
+    `SELECT cem.*, e.randomize_questions, e.allow_retake, e.duration_minutes, e.total_marks,
+            (cem.available_from IS NOT NULL AND cem.available_from > UTC_TIMESTAMP()) AS not_yet_available,
+            (cem.available_to IS NOT NULL AND cem.available_to < UTC_TIMESTAMP()) AS window_expired
      FROM candidate_exam_map cem
      INNER JOIN exams e ON e.id = cem.exam_id
      WHERE cem.id = ? AND cem.candidate_id = ?`,
@@ -166,12 +168,11 @@ export async function startOrResumeExam(req: VercelRequest, res: VercelResponse,
     return res.status(400).json({ error: 'Attempt limit reached for this exam.' });
   }
 
-  // Check availability window
-  const now = new Date();
-  if (map.available_from && new Date(map.available_from) > now) {
+  // Check availability window using TiDB UTC_TIMESTAMP()
+  if (Number(map.not_yet_available) === 1) {
     return res.status(400).json({ error: 'This exam is not yet available.' });
   }
-  if (map.available_to && new Date(map.available_to) < now) {
+  if (Number(map.window_expired) === 1) {
     return res.status(400).json({ error: 'The availability window for this exam has expired.' });
   }
 

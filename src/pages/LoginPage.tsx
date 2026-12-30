@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { GraduationCap, ShieldCheck } from 'lucide-react';
+import { Eye, EyeOff, GraduationCap, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
 
@@ -11,6 +11,7 @@ export const LoginPage: React.FC = () => {
   const [loginType, setLoginType] = useState<'staff' | 'candidate'>('staff');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -120,29 +121,50 @@ export const LoginPage: React.FC = () => {
           </div>
           <div className="form-group">
             <label className="form-label">Password</label>
-            <input
-              type="password"
-              className="form-control"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter password"
-              required
-            />
+            <div style={{ position: 'relative' }}>
+              <input
+                type={showPassword ? 'text' : 'password'}
+                className="form-control"
+                style={{ paddingRight: 40 }}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter password"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                style={{
+                  position: 'absolute',
+                  right: 10,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'var(--text-muted)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  padding: 2,
+                }}
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
           </div>
           <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: '10px 14px', marginTop: 6 }} disabled={submitting}>
             {submitting ? 'Signing in...' : loginType === 'candidate' ? 'Sign In to Candidate Portal' : 'Sign In'}
           </button>
         </form>
 
-        <div style={{ marginTop: 18, padding: 12, background: 'var(--surface-muted)', borderRadius: 8, fontSize: 12, color: 'var(--text-muted)' }}>
-          <div><strong>Default Admin:</strong> <code>admin</code> / <code>admin123</code></div>
-          <div><strong>Sample Candidate:</strong> <code>candidate1</code> / <code>pass123</code></div>
-          {appSettings.dbNotInitialized && (
-            <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: 8, width: '100%' }} onClick={handleInitDb}>
+        {appSettings.dbNotInitialized && (
+          <div style={{ marginTop: 18 }}>
+            <button type="button" className="btn btn-secondary btn-sm" style={{ width: '100%' }} onClick={handleInitDb}>
               Initialize TiDB Tables & Seed Data
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );
