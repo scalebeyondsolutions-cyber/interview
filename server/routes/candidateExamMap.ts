@@ -56,6 +56,13 @@ export async function listCandidateExamMaps(req: VercelRequest, res: VercelRespo
   res.json({ maps, candidates, exams });
 }
 
+function toMysqlUtc(val: string | null | undefined): string | null {
+  if (!val) return null;
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toISOString().slice(0, 19).replace('T', ' ');
+}
+
 export async function createCandidateExamMaps(req: VercelRequest, res: VercelResponse) {
   const user = await requirePageAccess(req, res, 'candidate_exam_map');
   if (!user) return;
@@ -95,8 +102,8 @@ export async function createCandidateExamMaps(req: VercelRequest, res: VercelRes
         [
           Number(cid),
           Number(eid),
-          available_from || null,
-          available_to || null,
+          toMysqlUtc(available_from),
+          toMysqlUtc(available_to),
           Math.max(1, Number(attempt_limit)),
         ]
       );
@@ -105,6 +112,27 @@ export async function createCandidateExamMaps(req: VercelRequest, res: VercelRes
   }
 
   res.status(201).json({ created, skipped });
+}
+
+export async function updateCandidateExamMap(req: VercelRequest, res: VercelResponse, id: string) {
+  const user = await requirePageAccess(req, res, 'candidate_exam_map');
+  if (!user) return;
+
+  const { available_from, available_to, attempt_limit = 1, status = 'Assigned' } = req.body || {};
+  const pool = getPool();
+  await pool.execute(
+    `UPDATE candidate_exam_map
+     SET available_from = ?, available_to = ?, attempt_limit = ?, status = ?
+     WHERE id = ?`,
+    [
+      toMysqlUtc(available_from),
+      toMysqlUtc(available_to),
+      Math.max(1, Number(attempt_limit)),
+      status,
+      Number(id),
+    ]
+  );
+  res.json({ success: true });
 }
 
 export async function deleteCandidateExamMap(req: VercelRequest, res: VercelResponse, id: string) {

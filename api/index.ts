@@ -47,6 +47,7 @@ import {
 import {
   listCandidateExamMaps,
   createCandidateExamMaps,
+  updateCandidateExamMap,
   deleteCandidateExamMap,
 } from '../server/routes/candidateExamMap.js';
 import {
@@ -151,6 +152,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (method === 'GET' && route === '/candidate-exam-map') return await listCandidateExamMaps(req, res);
     if (method === 'POST' && route === '/candidate-exam-map') return await createCandidateExamMaps(req, res);
     m = matchRoute('/candidate-exam-map/:id', route);
+    if (m && method === 'PUT') return await updateCandidateExamMap(req, res, m.id);
     if (m && method === 'DELETE') return await deleteCandidateExamMap(req, res, m.id);
 
     // Candidate Portal

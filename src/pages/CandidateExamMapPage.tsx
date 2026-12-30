@@ -1,7 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Plus, Trash2 } from 'lucide-react';
+import { Edit2, Plus, Trash2 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
+import { Modal } from '../components/Modal';
+
+function toLocalInput(dt: string | null | undefined): string {
+  if (!dt) return '';
+  const d = new Date(dt);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 export const CandidateExamMapPage: React.FC = () => {
   const navigate = useNavigate();
@@ -16,6 +25,16 @@ export const CandidateExamMapPage: React.FC = () => {
   const [filterStatus, setFilterStatus] = useState('');
   const [error, setError] = useState('');
   const [msg, setMsg] = useState(stateMsg);
+
+  // Edit modal state
+  const [editingMap, setEditingMap] = useState<any>(null);
+  const [editForm, setEditForm] = useState({
+    available_from: '',
+    available_to: '',
+    attempt_limit: 1,
+    status: 'Assigned',
+  });
+  const [saving, setSaving] = useState(false);
 
   const load = async () => {
     try {
@@ -39,6 +58,41 @@ export const CandidateExamMapPage: React.FC = () => {
   useEffect(() => {
     if (stateMsg) setMsg(stateMsg);
   }, [stateMsg]);
+
+  const openEdit = (m: any) => {
+    setEditingMap(m);
+    setEditForm({
+      available_from: toLocalInput(m.available_from),
+      available_to: toLocalInput(m.available_to),
+      attempt_limit: Number(m.attempt_limit || 1),
+      status: m.status || 'Assigned',
+    });
+  };
+
+  const handleEditSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingMap) return;
+    setSaving(true);
+    setError('');
+    try {
+      await apiFetch(`/candidate-exam-map/${editingMap.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          available_from: editForm.available_from ? new Date(editForm.available_from).toISOString() : null,
+          available_to: editForm.available_to ? new Date(editForm.available_to).toISOString() : null,
+          attempt_limit: Number(editForm.attempt_limit),
+          status: editForm.status,
+        }),
+      });
+      setEditingMap(null);
+      setMsg('Exam assignment updated successfully.');
+      load();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleDelete = async (id: number) => {
     if (!window.confirm('Remove this exam assignment?')) return;
@@ -127,9 +181,14 @@ export const CandidateExamMapPage: React.FC = () => {
                       </span>
                     </td>
                     <td>
-                      <button type="button" className="btn btn-danger btn-sm" onClick={() => handleDelete(m.id)}>
-                        <Trash2 size={14} /> Remove
-                      </button>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => openEdit(m)}>
+                          <Edit2 size={14} /> Edit
+                        </button>
+                        <button type="button" className="btn btn-danger btn-sm" onClick={() => handleDelete(m.id)}>
+                          <Trash2 size={14} /> Remove
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -138,6 +197,71 @@ export const CandidateExamMapPage: React.FC = () => {
           </table>
         </div>
       </div>
+
+      <Modal
+        open={Boolean(editingMap)}
+        title={`Edit Exam Assignment — ${editingMap?.candidate_name || ''}`}
+        onClose={() => setEditingMap(null)}
+        footer={
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => setEditingMap(null)}>Cancel</button>
+            <button type="submit" form="edit-map-form" className="btn btn-primary" disabled={saving}>
+              {saving ? 'Saving...' : 'Save Changes'}
+            </button>
+          </>
+        }
+      >
+        {editingMap && (
+          <form id="edit-map-form" onSubmit={handleEditSave}>
+            <div style={{ marginBottom: 14, padding: 10, background: 'var(--surface-muted)', borderRadius: 8, fontSize: 13 }}>
+              <strong>Candidate:</strong> {editingMap.candidate_name} ({editingMap.candidate_code})<br />
+              <strong>Exam:</strong> {editingMap.exam_name} ({editingMap.exam_code})
+            </div>
+            <div className="form-grid">
+              <div className="form-group">
+                <label className="form-label">Exam Available From</label>
+                <input
+                  type="datetime-local"
+                  className="form-control"
+                  value={editForm.available_from}
+                  onChange={(e) => setEditForm({ ...editForm, available_from: e.target.value })}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Exam Available To</label>
+                <input
+                  type="datetime-local"
+                  className="form-control"
+                  value={editForm.available_to}
+                  onChange={(e) => setEditForm({ ...editForm, available_to: e.target.value })}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Attempt Limit</label>
+                <input
+                  type="number"
+                  min={1}
+                  className="form-control"
+                  value={editForm.attempt_limit}
+                  onChange={(e) => setEditForm({ ...editForm, attempt_limit: Number(e.target.value) })}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Status</label>
+                <select
+                  className="form-control"
+                  value={editForm.status}
+                  onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
+                >
+                  <option value="Assigned">Assigned</option>
+                  <option value="Started">Started</option>
+                  <option value="Completed">Completed</option>
+                </select>
+              </div>
+            </div>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 };

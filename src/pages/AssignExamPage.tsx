@@ -96,8 +96,8 @@ export const AssignExamPage: React.FC = () => {
         body: JSON.stringify({
           candidateIds: selectedCandidates,
           examIds: selectedExams,
-          available_from: availableFrom || null,
-          available_to: availableTo || null,
+          available_from: availableFrom ? new Date(availableFrom).toISOString() : null,
+          available_to: availableTo ? new Date(availableTo).toISOString() : null,
           attempt_limit: Number(attemptLimit),
           allowDuplicate,
         }),
